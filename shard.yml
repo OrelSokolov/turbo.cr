@@ -1,5 +1,5 @@
 name: turbo_cr
-version: 0.1.6
+version: 0.1.7
 crystal: ">= 1.21.0"
 dependencies:
   active_support_cr:
@@ -20,9 +20,10 @@ dependencies:
   action_cable_cr:
     github: OrelSokolov/action_cable.cr
     version: ~> 0.1.0
+  # to_gid_param / GlobalID.app переехали в active_record_cr 0.1.20
   active_record_cr:
     github: OrelSokolov/active_record.cr
-    version: ~> 0.1.0
+    version: ~> 0.1.20
   active_job_cr:
     github: OrelSokolov/active_job.cr
     version: ~> 0.1.0

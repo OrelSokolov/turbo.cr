@@ -26,9 +26,8 @@ require "./jobs"
 module Turbo
   VERSION = "2.0.20-cr"
 
-  # GlobalID-lite: имя приложения в gid://-URI (globalid-гем в Rails
-  # подключается к AR railtie; здесь — минимальный аналог).
-  class_property app : String = "crails"
+  # Имя приложения в gid://-URI — GlobalID.app из active_record_cr
+  # (гем: globalid-railtie задаёт GlobalID.app; отдельного Turbo-имени нет).
 
   @@signed_stream_verifier_key : String?
   @@signed_stream_verifier : ActiveSupport::MessageVerifier?
@@ -139,14 +138,8 @@ module Turbo
   end
 end
 
-# GlobalID-lite на ActiveRecord (зеркалит globalid-railtie):
-# to_gid_param — urlsafe-b64 без padding, "gid://<app>/<Model>/<id>".
+# to_gid_param / to_gid — из active_record_cr (globalid-railtie).
 class ActiveRecord::Base
-  def to_gid_param : String
-    gid = "gid://#{Turbo.app}/#{self.class.name}/#{id.not_nil!}"
-    Base64.urlsafe_encode(gid, padding: false)
-  end
-
   # Rails: "posts/post" — каталог множественное, файл единственное.
   def to_partial_path : String
     singular = self.class.name.underscore

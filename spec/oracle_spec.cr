@@ -16,7 +16,7 @@ DB_URL = ENV["TURBO_SPEC_URL"]? ||
 
 Turbo.signed_stream_verifier_key =
   "b729ff44d0b0e664a193a9f8a2d1c5e7b930aa66ff11d22cc61e0f3d8a4b7c19"
-Turbo.app = "oracle"
+GlobalID.app = "oracle"
 
 ActiveRecord::Base.establish_connection(DB_URL)
 
