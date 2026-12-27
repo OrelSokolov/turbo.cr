@@ -1,0 +1,130 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Same views root as `make spec` (Makefile); compile-time layout/template lookup.
+  CRAILS_VIEWS: spec/fixtures/views
+
+jobs:
+  spec:
+    name: Build & spec (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        include:
+          - os: ubuntu-latest
+            turbo_spec_url: postgres://runner@/crails_turbo_spec?host=/var/run/postgresql
+          - os: macos-latest
+            turbo_spec_url: postgres://runner@localhost:5432/crails_turbo_spec
+          - os: windows-latest
+            turbo_spec_url: postgres://postgres:postgres@localhost:5432/crails_turbo_spec
+    env:
+      TURBO_SPEC_URL: ${{ matrix.turbo_spec_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # Native Crystal per OS (Linux tarball + apt libs, macOS universal, Windows msvc).
+      - uses: crystal-lang/install-crystal@v1
+        with:
+          crystal: latest
+
+      # PostgreSQL per OS; the specs create their own tables
+      # (spec/oracle_spec.cr CREATE TABLE posts/messages) in crails_turbo_spec.
+      - name: Set up PostgreSQL (Ubuntu)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql
+          sudo -u postgres createuser -s "$USER"
+          createdb crails_turbo_spec
+      - name: Set up PostgreSQL (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          brew install postgresql
+          brew services start postgresql
+          for i in $(seq 1 30); do pg_isready -q && break; sleep 1; done
+          pg_isready
+          createdb crails_turbo_spec
+      - name: Set up PostgreSQL (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          choco install postgresql16 --params '/Password:postgres' --no-progress
+          $env:PGPASSWORD = 'postgres'
+          & "C:\Program Files\PostgreSQL\16\bin\psql.exe" -U postgres -h localhost -c "CREATE DATABASE crails_turbo_spec"
+
+      - name: Install shards
+        run: shards install
+
+      - name: Build
+        run: crystal build src/turbo_cr.cr
+
+      - name: Spec
+        run: crystal spec --error-trace
+
+  examples:
+    # Integration: every crails-examples app must compile against this
+    # checkout of turbo_cr (demo pins it via a path override; the other
+    # examples keep their GitHub tag deps).
+    name: Examples build (crails-examples)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: turbo.cr
+      - uses: actions/checkout@v4
+        with:
+          repository: OrelSokolov/crails-examples
+          path: examples
+
+      - uses: crystal-lang/install-crystal@v1
+        with:
+          crystal: latest
+
+      - name: Point demo at the checked-out turbo_cr
+        run: |
+          cd examples/demo
+          python3 - <<'EOF'
+          import pathlib, re
+          p = pathlib.Path("shard.yml")
+          text = p.read_text()
+          new = re.sub(r"(  turbo_cr:\n)    github: OrelSokolov/turbo\.cr\n    version: ~> 0\.1\.0\n",
+                       r"\1    path: ../../turbo.cr\n", text)
+          assert new != text, "turbo_cr dependency not found in demo/shard.yml"
+          p.write_text(new)
+          EOF
+
+      - name: Build demo
+        run: |
+          cd examples/demo
+          shards install
+          crystal build src/app.cr -o /tmp/demo-app
+
+      - name: Build hello_world
+        run: |
+          cd examples/hello_world/hello
+          shards install
+          crystal build src/app.cr -o /tmp/hello-app
+
+      - name: Build rails_hello
+        run: |
+          cd examples/rails_hello
+          shards install
+          crystal build src/app.cr -o /tmp/rails-hello-app

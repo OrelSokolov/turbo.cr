@@ -1,5 +1,7 @@
 # turbo.cr
 
+[![CI](https://github.com/OrelSokolov/turbo.cr/actions/workflows/ci.yml/badge.svg)](https://github.com/OrelSokolov/turbo.cr/actions/workflows/ci.yml)
+
 A 1:1 Crystal port of **turbo-rails 2.0.20** (Hotwire Turbo Streams) with
 the namespace `Turbo`, built on top of action_view.cr, action_pack.cr,
 action_cable.cr, active_record.cr and active_job.cr. Covers the stream
@@ -119,3 +121,9 @@ turbo-rails 2.0.20 + rails 8.1.4 (DB `crails_turbo_oracle`, TZ=UTC) in
 `spec/oracle_spec.cr` replays them 1:1 without edits (expected raise
 cases included). E2E smoke `spec/e2e_smoke.cr` additionally needs the
 demo app running: `demo/bin/app serve -p 3001`.
+
+CI (`.github/workflows/ci.yml`) additionally builds every
+[crails-examples](https://github.com/OrelSokolov/crails-examples) app —
+`demo`, `hello_world`, `rails_hello` — against the checked-out
+`turbo_cr` master (demo via a `path:` dependency override), so the demo
+stack always compiles without errors before anything lands.
