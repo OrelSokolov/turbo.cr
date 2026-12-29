@@ -14,9 +14,11 @@ dependencies:
   action_view_cr:
     github: OrelSokolov/action_view.cr
     version: ~> 0.1.1
+  # compile-time поиск шаблонов без shell (`(test -f …)` не собирался
+  # на Windows: cmd.exe не знает test) — с 0.2.23
   action_pack_cr:
     github: OrelSokolov/action_pack.cr
-    version: ">= 0.1.0"
+    version: ">= 0.2.23"
   action_cable_cr:
     github: OrelSokolov/action_cable.cr
     version: ~> 0.1.0

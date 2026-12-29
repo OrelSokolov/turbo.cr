@@ -46,11 +46,20 @@ jobs:
 
       # PostgreSQL per OS; the specs create their own tables
       # (spec/oracle_spec.cr CREATE TABLE posts/messages) in crails_turbo_spec.
+      # Same setup as the sibling shards' CIs (action_cable.cr, rolify.cr):
+      # Linux connects over the unix socket as the runner user, macOS over
+      # TCP as the brew user, Windows over TCP to the chocolatey PostgreSQL
+      # (postgres/postgres).
       - name: Set up PostgreSQL (Ubuntu)
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y postgresql
+          # apt on the runner image does not auto-start daemons (policy-rc.d),
+          # so start it explicitly and wait for PostgreSQL to accept connections.
+          sudo systemctl start postgresql
+          for i in $(seq 1 30); do pg_isready -q && break; sleep 1; done
+          pg_isready
           sudo -u postgres createuser -s "$USER"
           createdb crails_turbo_spec
       - name: Set up PostgreSQL (macOS)
@@ -61,13 +70,37 @@ jobs:
           for i in $(seq 1 30); do pg_isready -q && break; sleep 1; done
           pg_isready
           createdb crails_turbo_spec
+      # choco installs PostgreSQL 16 with the service auto-started on
+      # localhost:5432 (superuser postgres / password postgres).
       - name: Set up PostgreSQL (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          choco install postgresql16 --params '/Password:postgres' --no-progress
+          choco install postgresql16 --params '/Password:postgres' -y --no-progress
+          $pg = "C:\Program Files\PostgreSQL\16\bin"
+          $ready = $false
+          for ($i = 0; $i -lt 30; $i++) {
+            & "$pg\pg_isready" -h localhost -p 5432; if ($LASTEXITCODE -eq 0) { $ready = $true; break }
+            Start-Sleep -Seconds 2
+          }
+          if (-not $ready) { throw "PostgreSQL did not come up" }
           $env:PGPASSWORD = 'postgres'
-          & "C:\Program Files\PostgreSQL\16\bin\psql.exe" -U postgres -h localhost -c "CREATE DATABASE crails_turbo_spec"
+          & "$pg\createdb" -U postgres -h localhost crails_turbo_spec
+          if ($LASTEXITCODE -ne 0) { throw "createdb failed" }
+
+      # active_record_cr links sqlite3 into every model-bearing binary. choco's
+      # sqlite ships no import library, so take sqlite3.lib (and the runtime
+      # DLL) from the preinstalled vcpkg: the Crystal compiler locates .lib
+      # files via LIB, the linked binary finds sqlite3.dll on PATH.
+      - name: Install sqlite3 for linking (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          & "$env:VCPKG_INSTALLATION_ROOT\vcpkg.exe" install sqlite3:x64-windows
+          $lib = "$env:VCPKG_INSTALLATION_ROOT\installed\x64-windows\lib"
+          $bin = "$env:VCPKG_INSTALLATION_ROOT\installed\x64-windows\bin"
+          "LIB=$lib;$env:LIB" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "PATH=$bin;$env:PATH" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
       - name: Install shards
         run: shards install
