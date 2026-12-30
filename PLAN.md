@@ -47,6 +47,11 @@ TZ=UTC). Зеркало — `spec/oracle_spec.cr` (fixtures-вьюхи в
 Ожидаемые raise-кейсы (`streamables can't be blank`) — намеренно.
 
 Запуск: `make spec` (CRAILS_VIEWS=spec/fixtures/views crystal spec).
+Все spec-файлы исполняются в одном процессе в порядке файловой системы
+(на Ubuntu CI railtie_key_spec идёт раньше oracle_spec) — глобальный
+`Turbo.signed_stream_verifier_key` задаётся перед каждым кейсом оракула,
+а railtie_key_spec восстанавливает прежний ключ. `.gitattributes`
+(eol=lf) — fixtures-вьюхи на Windows-чекаутах не должны получать CRLF.
 
 E2E-смоук demo-приложения: `spec/e2e_smoke.cr` (нужен запущенный
 `demo/bin/app serve -p 3001`): подписка на Turbo::StreamsChannel по

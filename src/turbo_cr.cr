@@ -37,6 +37,11 @@ module Turbo
     @@signed_stream_verifier = nil
   end
 
+  # Установленный ключ (nil — не задан); как mattr_accessor гемa.
+  def self.signed_stream_verifier_key : String?
+    @@signed_stream_verifier_key
+  end
+
   def self.signed_stream_verifier : ActiveSupport::MessageVerifier
     if (v = @@signed_stream_verifier)
       return v

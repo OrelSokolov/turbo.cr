@@ -12,10 +12,15 @@ require "../src/turbo_cr"
 DB_URL = ENV["TURBO_SPEC_URL"]? ||
          "postgres://root@/crails_turbo_spec?host=/var/run/postgresql"
 
+# Ключ подписи стримов оракула (oracle/cases.rb). Глобален для Turbo, а
+# все spec-файлы исполняются в одном процессе в порядке, зависящем от
+# файловой системы (railtie_key_spec подменяет ключ) — поэтому ключ
+# выставляется перед каждым кейсом, а не один раз при загрузке файла.
+SPEC_VERIFIER_KEY = "b729ff44d0b0e664a193a9f8a2d1c5e7b930aa66ff11d22cc61e0f3d8a4b7c19"
+
 # --- harness (mirror of oracle/cases.rb) ------------------------------
 
-Turbo.signed_stream_verifier_key =
-  "b729ff44d0b0e664a193a9f8a2d1c5e7b930aa66ff11d22cc61e0f3d8a4b7c19"
+Turbo.signed_stream_verifier_key = SPEC_VERIFIER_KEY
 GlobalID.app = "oracle"
 
 ActiveRecord::Base.establish_connection(DB_URL)
@@ -199,6 +204,7 @@ describe "turbo-rails oracle (expected.yml from turbo-rails 2.0.20)" do
   # зеркало bcases читает то же, что оракул перехватил у ActionCable.server
   before_each do
     SPEC_STREAMS.each { |s| CABLE_PUBSUB.clear_messages(s) }
+    Turbo.signed_stream_verifier_key = SPEC_VERIFIER_KEY
   end
 
   it "verifier + stream names" do

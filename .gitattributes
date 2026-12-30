@@ -1,0 +1,5 @@
+# Windows checkouts must stay LF: spec/fixtures/views/**/*.erb and
+# oracle/expected.yml are compared byte-for-byte with turbo-rails output
+# (Windows runners default to core.autocrlf=true, which turns the
+# fixtures' "\n" into "\r\n" inside rendered partials/templates).
+* text=auto eol=lf
